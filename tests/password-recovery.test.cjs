@@ -240,3 +240,34 @@ test('Recovery 10: recovery route/session marker is removed only after successfu
   assert.equal(h.values.get(MARKER_KEY), 'completed');
   assert.match(h.elements.get('password-recovery-complete-status').textContent, /tab বন্ধ করে/);
 });
+
+test('Recovery markup: the live Pages login includes all recovery screens and controller script', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  for (const id of [
+    'forgot-password-btn',
+    'password-recovery-request-form',
+    'password-recovery-email',
+    'password-recovery-reset-form',
+    'password-recovery-new',
+    'password-recovery-confirm',
+    'password-recovery-complete',
+    'password-recovery-finish'
+  ]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /<script src="\.\/password-recovery\.js"><\/script>/);
+  assert.match(html, /flowType:\s*'implicit'/);
+  assert.match(html, /detectSessionInUrl:\s*true/);
+});
+
+test('Recovery controller: app auth listener delegates PASSWORD_RECOVERY before dashboard bootstrap', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  const recovery = html.indexOf('passwordRecovery.handleAuthStateChange(event, session)');
+  const listener = html.indexOf('supabaseClient.auth.onAuthStateChange');
+  const bootstrap = html.indexOf('void bootstrapApp();', listener);
+  assert.ok(listener >= 0);
+  assert.ok(recovery > listener);
+  assert.ok(bootstrap > recovery);
+});
