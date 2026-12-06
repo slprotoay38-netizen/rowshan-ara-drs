@@ -7,7 +7,7 @@
 
 ## Current release state
 
-The recovery screen and Supabase Auth callback handling are implemented on this isolated branch. GitHub Actions run [47684685960](https://github.com/slprotoay38-netizen/rowshan-ara-drs/actions/runs/47684685960) passed all **12 tests** and both JavaScript syntax checks. The feature is not merged or deployed. The existing Production recovery email has not been clicked or consumed by this work.
+The recovery screen and Supabase Auth callback handling are implemented on this isolated branch. GitHub Actions run [47684959577](https://github.com/slprotoay38-netizen/rowshan-ara-drs/actions/runs/47684959577) passed all **15 tests** and both JavaScript syntax checks. The feature is not merged or deployed. The existing Production recovery email has not been clicked or consumed by this work.
 
 ## Supabase URL configuration — required before release
 
@@ -57,5 +57,6 @@ Never share a password, recovery email URL, access token, refresh token, OTP, QR
 
 - GitHub Actions [run 47684685960](https://github.com/slprotoay38-netizen/rowshan-ara-drs/actions/runs/47684685960): 12 passed, 0 failed.
 - Tests cover reset email target, PASSWORD_RECOVERY callback, URL token scrubbing, password mismatch and weak-password rejection, Auth update, local-only sign-out, reload restoration, expired link handling, and preventing the recovery event from bootstrapping the normal app.
+- The recovery-only marker is stored in same-origin localStorage so all open tabs can see it. The login page and separate dashboard page both block ordinary dashboard bootstrap while the marker exists.
 - No Production password, Auth setting, TOTP factor, SQL, database data, or Cloudflare deployment was changed by this implementation.
 - Do not merge/deploy until the Production URL configuration is reviewed and saved.
