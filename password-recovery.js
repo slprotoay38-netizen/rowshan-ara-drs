@@ -23,6 +23,15 @@
     }
 
     const state = { active: false, sending: false, updating: false, completed: false };
+    const recoveryRedirectAtLoad = (() => {
+      try {
+        const url = new URL(win.location.href);
+        const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+        return (url.searchParams.get('type') || hash.get('type')) === 'recovery';
+      } catch (_) {
+        return false;
+      }
+    })();
     const el = (id) => doc.getElementById(id);
 
     function setStatus(id, message, kind) {
@@ -270,15 +279,23 @@
 
       let marker = null;
       try { marker = storage?.getItem(MARKER_KEY); } catch (_) {}
-      if (!marker) return false;
+      if (!marker && !recoveryRedirectAtLoad) return false;
 
       try {
+        // getSession waits for the SDK to finish automatic recovery URL detection.
         const { data, error } = await client.auth.getSession();
         if (error || !data?.session) {
           clearMarker();
+          if (recoveryRedirectAtLoad) {
+            scrubRecoveryUrl();
+            showRequest('Recovery Session তৈরি হয়নি। নতুন Recovery Email নিন।', 'warning');
+            return true;
+          }
           return false;
         }
         state.active = true;
+        setMarker(marker === 'completed' ? 'completed' : 'active');
+        scrubRecoveryUrl();
         if (marker === 'completed') {
           showComplete('পাসওয়ার্ড পরিবর্তনের কাজ সম্পন্ন হয়েছে। নিরাপত্তার জন্য Recovery Session বন্ধ করুন।');
         } else {
@@ -287,6 +304,10 @@
         return true;
       } catch (_) {
         clearMarker();
+        if (recoveryRedirectAtLoad) {
+          showRequest('Recovery Link যাচাই করা যায়নি। নতুন Recovery Email নিন।', 'warning');
+          return true;
+        }
         return false;
       }
     }
