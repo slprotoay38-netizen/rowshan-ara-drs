@@ -527,6 +527,16 @@
     }
 
     async function requireAuthenticatedSession() {
+      // A recovery-only session must never be treated as an ordinary dashboard session.
+      try {
+        if (localStorage.getItem('drs.passwordRecovery.state')) {
+          window.location.replace('./index.html');
+          return null;
+        }
+      } catch (_) {
+        window.location.replace('./index.html');
+        return null;
+      }
       const { data: userData, error } = await supabaseClient.auth.getUser();
       if (error || !userData.user) {
         window.location.replace('./index.html');
