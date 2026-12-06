@@ -15,8 +15,8 @@
     const client = options && options.supabaseClient;
     const doc = (options && options.documentRef) || (typeof document !== 'undefined' ? document : null);
     const win = (options && options.windowRef) || (typeof window !== 'undefined' ? window : null);
-    const storage = (options && options.sessionStorageRef) ||
-      (win && win.sessionStorage ? win.sessionStorage : null);
+    const storage = (options && options.storageRef) ||
+      (win && win.localStorage ? win.localStorage : null);
 
     if (!client || !client.auth || !doc || !win) {
       throw new Error('Password recovery requires Supabase Auth, document, and window.');
@@ -258,14 +258,30 @@
         showReset();
         return true;
       }
-      if (state.active && event === 'SIGNED_OUT') {
+
+      let marker = null;
+      try { marker = storage?.getItem(MARKER_KEY); } catch (_) {}
+
+      if (event === 'SIGNED_OUT' && (state.active || marker)) {
         clearMarker();
         state.active = false;
         state.completed = false;
         showLogin();
         return true;
       }
-      // Keep all auth events inside the recovery-only view until local sign-out.
+
+      // The marker is shared across same-origin tabs; never bootstrap the
+      // ordinary dashboard while any tab is completing password recovery.
+      if (marker) {
+        state.active = true;
+        if (marker === 'completed') {
+          showComplete('পাসওয়ার্ড পরিবর্তনের কাজ সম্পন্ন হয়েছে। নিরাপত্তার জন্য Recovery Session বন্ধ করুন।');
+        } else {
+          showReset();
+        }
+        return true;
+      }
+
       return state.active;
     }
 
