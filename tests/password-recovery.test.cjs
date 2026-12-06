@@ -30,6 +30,7 @@ class FakeElement {
 
 function setup(options = {}) {
   const ids = [
+    'public-shell', 'app-shell',
     'login-form', 'login-status', 'login-btn', 'user-email', 'user-password',
     'forgot-password-btn', 'password-recovery-request-form',
     'password-recovery-email', 'password-recovery-send',
@@ -300,4 +301,36 @@ test('Recovery 13: an already-open dashboard tab reacts to the shared recovery m
   assert.match(html, /window\.addEventListener\('storage'/);
   assert.match(html, /event\.key === 'drs\.passwordRecovery\.state'/);
   assert.match(html, /window\.location\.replace\('\.\/index\.html'\)/);
+});
+
+test('Recovery 14: recovery redirect SIGNED_IN callback is gated and forces the public reset form visible', () => {
+  const h = setup({
+    url: 'https://rowshan-ara-drs.pages.dev/index.html#access_token=recovery-secret&refresh_token=refresh-secret&type=recovery'
+  });
+  h.elements.get('public-shell').classList.add('hidden');
+  h.elements.get('app-shell').classList.remove('hidden');
+
+  const handled = h.controller.handleAuthStateChange('SIGNED_IN', {
+    access_token: 'recovery-secret',
+    refresh_token: 'refresh-secret',
+    user: { id: 'recovery-user' }
+  });
+
+  assert.equal(handled, true);
+  assert.equal(h.elements.get('public-shell').classes.has('hidden'), false);
+  assert.equal(h.elements.get('app-shell').classes.has('hidden'), true);
+  assert.equal(h.elements.get('password-recovery-reset-form').classes.has('hidden'), false);
+  assert.equal(h.elements.get('login-form').classes.has('hidden'), true);
+  assert.equal(h.values.get(MARKER_KEY), 'active');
+  assert.equal(h.currentUrl, 'https://rowshan-ara-drs.pages.dev/index.html');
+});
+
+test('Recovery 15: normal SIGNED_IN without a recovery redirect still remains a normal login', () => {
+  const h = setup();
+  const handled = h.controller.handleAuthStateChange('SIGNED_IN', {
+    access_token: 'normal-login-token',
+    user: { id: 'normal-user' }
+  });
+  assert.equal(handled, false);
+  assert.equal(h.elements.get('app-shell').classes.has('hidden'), false);
 });

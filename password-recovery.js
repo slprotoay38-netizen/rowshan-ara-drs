@@ -46,7 +46,17 @@
       if (node) node.classList.toggle('hidden', Boolean(hidden));
     }
 
+    function ensurePublicShell() {
+      // Recovery UI must be visible even if a SIGNED_IN callback briefly
+      // bootstrapped the dashboard before the recovery callback was handled.
+      const publicShell = el('public-shell');
+      const appShell = el('app-shell');
+      if (publicShell) publicShell.classList.remove('hidden');
+      if (appShell) appShell.classList.add('hidden');
+    }
+
     function showLogin(message, kind) {
+      ensurePublicShell();
       state.active = false;
       state.completed = false;
       hide('login-form', false);
@@ -61,6 +71,7 @@
     }
 
     function showRequest(message, kind) {
+      ensurePublicShell();
       hide('login-form', true);
       hide('password-recovery-request-form', false);
       hide('password-recovery-reset-form', true);
@@ -75,6 +86,7 @@
     }
 
     function showReset() {
+      ensurePublicShell();
       state.active = true;
       state.completed = false;
       hide('login-form', true);
@@ -86,6 +98,7 @@
     }
 
     function showComplete(message) {
+      ensurePublicShell();
       state.active = true;
       state.completed = true;
       hide('login-form', true);
@@ -252,6 +265,16 @@
     }
 
     function handleAuthStateChange(event, session) {
+      // Depending on the Auth SDK callback order, a recovery redirect can
+      // first surface as SIGNED_IN/INITIAL_SESSION. Never let that session
+      // bootstrap the ordinary dashboard; the URL was classified at page load.
+      if (recoveryRedirectAtLoad && session?.access_token) {
+        setMarker('active');
+        scrubRecoveryUrl();
+        showReset();
+        return true;
+      }
+
       if (event === 'PASSWORD_RECOVERY' && session?.access_token) {
         setMarker('active');
         scrubRecoveryUrl();
