@@ -527,6 +527,16 @@
     }
 
     async function requireAuthenticatedSession() {
+      // A recovery-only session must never be treated as an ordinary dashboard session.
+      try {
+        if (localStorage.getItem('drs.passwordRecovery.state')) {
+          window.location.replace('./index.html');
+          return null;
+        }
+      } catch (_) {
+        window.location.replace('./index.html');
+        return null;
+      }
       const { data: userData, error } = await supabaseClient.auth.getUser();
       if (error || !userData.user) {
         window.location.replace('./index.html');
@@ -652,6 +662,13 @@
         setStatus('error', 'সিস্টেম যাচাই ব্যর্থ হয়েছে। নিরাপত্তার জন্য privileged access বন্ধ রাখা হয়েছে।');
       }
     }
+
+    // A recovery session in another tab must also block this already-open dashboard.
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'drs.passwordRecovery.state') {
+        window.location.replace('./index.html');
+      }
+    });
 
     $('signout-btn').addEventListener('click', async () => {
       await supabaseClient.auth.signOut();

@@ -9,6 +9,7 @@
 
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./password-recovery.js"></script>
 
   <style>
     :root{
@@ -299,6 +300,10 @@
           লগইন করুন
         </button>
 
+        <button id="forgot-password-btn" class="btn" type="button" style="width:100%;margin-top:10px">
+          পাসওয়ার্ড ভুলে গেছেন?
+        </button>
+
         <div id="login-status" class="status" role="status" aria-live="polite">
           লগইনের জন্য আপনার অনুমোদিত account ব্যবহার করুন।
         </div>
@@ -309,6 +314,53 @@
           Protected access-এর জন্য server/database authority প্রয়োজন।
         </div>
       </form>
+
+      <form id="password-recovery-request-form" class="hidden" novalidate>
+        <h2 class="auth-title">পাসওয়ার্ড পুনরুদ্ধার</h2>
+        <p class="muted">আপনার DRS 2026 account-এর নিবন্ধিত ইমেইল লিখুন। Recovery নির্দেশনা ইমেইলে পাঠানো হবে।</p>
+        <div class="form-group">
+          <label for="password-recovery-email">নিবন্ধিত ইমেইল</label>
+          <input id="password-recovery-email" type="email" autocomplete="email"
+                 inputmode="email" placeholder="আপনার নিবন্ধিত ইমেইল" required>
+        </div>
+        <button id="password-recovery-send" class="btn primary" type="submit" style="width:100%">
+          Recovery Email পাঠান
+        </button>
+        <button id="password-recovery-cancel" class="btn" type="button" style="width:100%;margin-top:10px">
+          লগইন পেজে ফিরে যান
+        </button>
+        <div id="password-recovery-request-status" class="status" role="status" aria-live="polite">
+          Recovery Email পাঠানোর আগে আপনার ইমেইল ঠিকানা যাচাই করুন।
+        </div>
+      </form>
+
+      <form id="password-recovery-reset-form" class="hidden" novalidate>
+        <h2 class="auth-title">নতুন পাসওয়ার্ড নির্ধারণ করুন</h2>
+        <p class="muted">Recovery Link যাচাই হয়েছে। এখন নতুন পাসওয়ার্ড লিখুন।</p>
+        <div class="form-group">
+          <label for="password-recovery-new">নতুন পাসওয়ার্ড</label>
+          <input id="password-recovery-new" type="password" autocomplete="new-password"
+                 minlength="8" placeholder="কমপক্ষে ৮ অক্ষর ও একটি সংখ্যা" required>
+        </div>
+        <div class="form-group">
+          <label for="password-recovery-confirm">নতুন পাসওয়ার্ড আবার লিখুন</label>
+          <input id="password-recovery-confirm" type="password" autocomplete="new-password"
+                 minlength="8" placeholder="একই পাসওয়ার্ড আবার লিখুন" required>
+        </div>
+        <button id="password-recovery-save" class="btn primary" type="submit" style="width:100%">
+          নতুন পাসওয়ার্ড সংরক্ষণ করুন
+        </button>
+        <div id="password-recovery-reset-status" class="status" role="status" aria-live="polite"></div>
+      </form>
+
+      <section id="password-recovery-complete" class="hidden" aria-live="polite">
+        <h2 class="auth-title">পাসওয়ার্ড পরিবর্তিত হয়েছে</h2>
+        <p class="muted">আপনার নতুন পাসওয়ার্ড Supabase Auth-এ সংরক্ষিত হয়েছে। নিরাপত্তার জন্য Recovery Session বন্ধ করুন।</p>
+        <button id="password-recovery-finish" class="btn primary" type="button" style="width:100%">
+          Recovery Session বন্ধ করে লগইনে ফিরুন
+        </button>
+        <div id="password-recovery-complete-status" class="status success" role="status"></div>
+      </section>
     </div>
   </section>
 
@@ -615,7 +667,15 @@
 
     const supabaseClient = supabase.createClient(
       SUPABASE_URL,
-      SUPABASE_PUBLISHABLE_KEY
+      SUPABASE_PUBLISHABLE_KEY,
+      {
+        auth: {
+          flowType: 'implicit',
+          detectSessionInUrl: true,
+          persistSession: true,
+          autoRefreshToken: true
+        }
+      }
     );
 
     const $ = (id) => document.getElementById(id);
@@ -626,6 +686,13 @@
     const LOGIN_BTN = $('login-btn');
     const LOGIN_STATUS = $('login-status');
     const APP_STATUS = $('app-status');
+
+    const passwordRecovery = DRS_PASSWORD_RECOVERY.createPasswordRecoveryController({
+      supabaseClient,
+      documentRef: document,
+      windowRef: window
+    });
+    passwordRecovery.bind();
 
     const PAGE_TITLES = {
       dashboard: ['ড্যাশবোর্ড','সিস্টেমের সারসংক্ষেপ ও navigation'],
@@ -846,10 +913,11 @@
     });
 
     /* ---------- Auth state listener ---------- */
-    supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (passwordRecovery.handleAuthStateChange(event, session)) return;
       if (session) {
         if (PUBLIC_SHELL.classList.contains('hidden')) return;
-        await bootstrapApp();
+        void bootstrapApp();
       } else {
         showPublic();
       }
@@ -859,14 +927,23 @@
     const savedTheme = localStorage.getItem('drs-theme');
     applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
 
-    bootstrapApp().catch(error => {
-      console.error(error);
-      showPublic();
-      setLoginStatus(
-        'সিস্টেম শুরু করা যায়নি। দয়া করে আবার চেষ্টা করুন।',
-        'error'
-      );
-    });
+    (async () => {
+      try {
+        // getSession waits for Supabase Auth's automatic URL/session initialization.
+        await supabaseClient.auth.getSession();
+        const recoveryActive = await passwordRecovery.initialize();
+        if (!recoveryActive && !passwordRecovery.isActive()) {
+          await bootstrapApp();
+        }
+      } catch (error) {
+        console.error(error);
+        showPublic();
+        setLoginStatus(
+          'সিস্টেম শুরু করা যায়নি। দয়া করে আবার চেষ্টা করুন।',
+          'error'
+        );
+      }
+    })();
   </script>
 </body>
 </html>
