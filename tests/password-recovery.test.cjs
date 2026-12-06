@@ -100,7 +100,7 @@ function setup(options = {}) {
     supabaseClient: { auth },
     documentRef,
     windowRef,
-    sessionStorageRef
+    storageRef: sessionStorageRef
   });
 
   return {
@@ -291,5 +291,13 @@ test('Recovery 12: the separate dashboard page redirects while a recovery-only m
   const fs = require('node:fs');
   const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'dashboard.html'), 'utf8');
   assert.match(html, /localStorage\.getItem\('drs\.passwordRecovery\.state'\)/);
+  assert.match(html, /window\.location\.replace\('\.\/index\.html'\)/);
+});
+
+test('Recovery 13: an already-open dashboard tab reacts to the shared recovery marker', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'dashboard.html'), 'utf8');
+  assert.match(html, /window\.addEventListener\('storage'/);
+  assert.match(html, /event\.key === 'drs\.passwordRecovery\.state'/);
   assert.match(html, /window\.location\.replace\('\.\/index\.html'\)/);
 });
