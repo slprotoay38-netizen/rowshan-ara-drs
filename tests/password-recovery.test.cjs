@@ -70,6 +70,7 @@ function setup(options = {}) {
         replaced = current.href;
       }
     },
+    localStorage: sessionStorageRef,
     sessionStorage: sessionStorageRef
   };
 
@@ -106,7 +107,7 @@ function setup(options = {}) {
     controller, calls, elements, values,
     get currentUrl() { return current.href; },
     get replacedUrl() { return replaced; },
-    sessionStorageRef
+    storageRef: sessionStorageRef
   };
 }
 
@@ -270,4 +271,25 @@ test('Recovery controller: app auth listener delegates PASSWORD_RECOVERY before 
   assert.ok(listener >= 0);
   assert.ok(recovery > listener);
   assert.ok(bootstrap > recovery);
+});
+
+test('Recovery 11: a marker in shared localStorage blocks normal SIGNED_IN bootstrap in another tab', () => {
+  const h = setup({
+    storage: { [MARKER_KEY]: 'active' }
+  });
+  const handled = h.controller.handleAuthStateChange('SIGNED_IN', {
+    access_token: 'recovery-session-in-another-tab',
+    user: { id: 'recovery-user' }
+  });
+
+  assert.equal(handled, true);
+  assert.equal(h.controller.isActive(), true);
+  assert.equal(h.elements.get('password-recovery-reset-form').classes.has('hidden'), false);
+});
+
+test('Recovery 12: the separate dashboard page redirects while a recovery-only marker exists', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'dashboard.html'), 'utf8');
+  assert.match(html, /localStorage\.getItem\('drs\.passwordRecovery\.state'\)/);
+  assert.match(html, /window\.location\.replace\('\.\/index\.html'\)/);
 });
