@@ -663,6 +663,13 @@
       }
     }
 
+    // A recovery session in another tab must also block this already-open dashboard.
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'drs.passwordRecovery.state') {
+        window.location.replace('./index.html');
+      }
+    });
+
     $('signout-btn').addEventListener('click', async () => {
       await supabaseClient.auth.signOut();
       window.location.replace('./index.html');
